@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  AES, amt, band, CASES, closeOf, comp, DEPS, DSTAGES, eff, effAuto, FDES, fdate, gate, inr, isForm, list, newDeployment, num, prob, remain, ROLES, score, SEN, size, STAGES,
+  AES, amt, band, curOf, money, CASES, closeOf, comp, DEPS, DSTAGES, eff, effAuto, FDES, fdate, gate, inr, isForm, list, newDeployment, num, prob, remain, ROLES, score, SEN, size, STAGES,
 } from '../../shared/logic';
 import type { ConvLite, Deal, Deployment } from '../../shared/types';
+import { fmtCur, icpOf, ICP_WHY, MARKETS, marketOf, mkt } from '../../shared/markets';
 import { ConvRow, LogCall } from '../views/Conversations';
 import { api } from '../api';
 import { useStore } from '../store';
@@ -45,7 +46,7 @@ function Panel({ d }: { d: Deal }) {
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [streaming, setStreaming] = useState<{ kind: 'reply' | 'proposal'; text: string } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null), closeRef = useRef<HTMLButtonElement>(null), depRef = useRef<HTMLDivElement>(null);
-  const s = score(d), z = size(d, S), A = amt(d, S), P = prob(d.stage, S);
+  const s = score(d), z = size(d, S), A = amt(d, S), P = prob(d.stage, S), M = mkt(marketOf(d)), C = curOf(d, S), icp = icpOf(d);
   const save = (p: Partial<Deal>) => saveDeal(d.id, p);
   const saveDep = (p: Partial<Deployment>) => save({ dep: { ...(d.dep as Deployment), ...p } });
 
@@ -107,8 +108,8 @@ function Panel({ d }: { d: Deal }) {
     <div className="dr on" onClick={e => { if (e.target === e.currentTarget) closePanel(); }}>
       <div className="panel" role="dialog" aria-modal="true" aria-labelledby="d-name" ref={panelRef}>
         <div className="ph">
-          <div><h2 id="d-name">{d.company}</h2><span className="sm mute">{d.code || ''} · <SrcChip d={d} /> · received {fdate(d.receivedAt)}</span></div>
-          <TierChip t={s.tier} /><span className="sc" title="Priority score">{s.total}</span><span className="big">{inr(A)}</span>
+          <div><h2 id="d-name">{d.company}</h2><span className="sm mute">{d.code || ''} · <SrcChip d={d} /> · <span className="mk">{M.name}</span>{C.cur !== 'INR' && <> · ≈ {inr(A)}</>} · received {fdate(d.receivedAt)}</span></div>
+          <TierChip t={s.tier} /><span className="sc" title="Priority score">{s.total}</span><span className="big" title={C.cur !== 'INR' ? `Indian equivalent ${inr(A)} at ₹${C.rate} per ${C.cur}` : undefined}>{money(d, A, S, true)}</span>
           <button className="q x" ref={closeRef} onClick={closePanel}>Close</button>
         </div>
         <div className="stg" role="group" aria-label="Stage">{STAGES.map((x, i) => <button key={x} className={x === d.stage ? 'cur' : i < ci && ci < 7 ? 'done' : ''} aria-pressed={x === d.stage} disabled={!de} onClick={() => save({ stage: x })}>{x}</button>)}</div>
@@ -136,10 +137,11 @@ function Panel({ d }: { d: Deal }) {
               {s.parts.map(p => <div className="sb" key={p[0]}><span>{p[0]}</span><u><s style={{ width: `${p[1] / p[2] * 100}%` }} /></u><span className="sm mute">{p[1]}/{p[2]}</span></div>)}
               <label className="f" style={{ marginTop: 10 }}>Tier<select value={d.tierOverride || ''} onChange={e => save({ tierOverride: e.target.value })}><Opts arr={['1', '2', '3']} blank="Automatic" /></select></label>
               <h2 style={{ marginTop: 12 }}>Deal value</h2>
-              <div className="f2"><div><div className="big">{inr(z.land)}</div><span className="sm mute">Land estimate, {num(z.landE)} people</span></div><div><div className="big">{inr(z.expand)}</div><span className="sm mute">Expand, all {num(d.employees || 0)}</span></div></div>
-              <p className="sm mute" style={{ margin: '6px 0 0' }}>Weighted: {inr(A * P / 100)} at {P}% for {d.stage}.</p>
+              <div className="f2"><div><div className="big">{money(d, z.land, S, true)}</div><span className="sm mute">Land estimate, {num(z.landE)} people{C.cur !== 'INR' && <> · ≈ {inr(z.land)}</>}</span></div><div><div className="big">{money(d, z.expand, S, true)}</div><span className="sm mute">Expand, all {num(d.employees || 0)}{C.cur !== 'INR' && <> · ≈ {inr(z.expand)}</>}</span></div></div>
+              <p className="sm mute" style={{ margin: '6px 0 0' }}>Weighted: {money(d, A * P / 100, S)} at {P}% for {d.stage}.</p>
+              {C.cur !== 'INR' && <p className="sm mute" style={{ margin: '4px 0 0' }}>{M.name} deal, quoted in {C.cur}. Indian equivalent at ₹{C.rate} per {C.cur} (rate set in Deal sizing). Estimates use the India price book converted.</p>}
               <div className="f2" style={{ marginTop: 10 }}>
-                <label className="f">Amount, ₹ a year (blank uses estimate)<Field type="number" min="0" value={+(d.amount || 0) > 0 ? d.amount : ''} onCommit={v => save({ amount: +v || 0 })} /></label>
+                <label className="f">Amount, {C.cur === 'INR' ? '₹' : C.cur} a year (blank uses estimate){+(d.amount || 0) > 0 && C.cur !== 'INR' ? <span className="mute"> ({fmtCur(+(d.amount as number), C.cur)} ≈ {inr(A)})</span> : null}<Field type="number" min="0" value={+(d.amount || 0) > 0 ? d.amount : ''} onCommit={v => save({ amount: +v || 0 })} /></label>
                 <label className="f">Expected close<Field type="date" value={closeOf(d)} onCommit={v => save({ closeDate: v })} /></label></div></div>
 
             <div className="card"><h2>Company</h2><div className="f2">
@@ -148,8 +150,14 @@ function Panel({ d }: { d: Deal }) {
               <label className="f"><span>Employees{d.verifiedAt && <> <span className="v">verified {fdate(d.verifiedAt)}</span></>}</span><Field type="number" min="0" value={d.employees || ''} onCommit={v => save({ employees: +v || 0 })} /></label>
               <label className="f">Industry<Field value={d.industry} onCommit={v => save({ industry: v })} /></label>
               <label className="f">HQ<Field value={d.hq} onCommit={v => save({ hq: v })} /></label>
+              <label className="f">Market and currency<select value={d.market || ''} onChange={e => save({ market: e.target.value })}><option value="">Automatic ({mkt(marketOf({ hq: d.hq, domain: d.domain })).name})</option>{MARKETS.map(m => <option key={m.id} value={m.id}>{m.name} · {m.cur}{m.status === 'Planned for 2027' ? ' · planned 2027' : ''}</option>)}</select></label>
               <label className="f">Deployment<select value={d.deployment || 'Not stated'} onChange={e => save({ deployment: e.target.value })}><Opts arr={DEPS} /></select></label></div>
               <label className="f">Systems they use<Field value={(d.systems || []).join(', ')} onCommit={v => save({ systems: list(v) })} /></label></div>
+
+            <div className="card"><h2>Ideal customer profile</h2>
+              {icp.length ? <div>{icp.map(x => <div key={x.seg} style={{ marginBottom: 6 }}><span className="chip icp">{x.seg}</span> <span className="sm mute">{x.why}</span><br /><span className="sm">{ICP_WHY[x.seg]}</span></div>)}</div>
+                : <p className="sm mute" style={{ margin: 0 }}>Outside the core ICP (logistics, compliance, insurance, companies with messy internal ops). Look for spreadsheets, email approvals or manual hand-offs in discovery.</p>}
+              {M.status === 'Planned for 2027' && <p className="sm" style={{ margin: '8px 0 0' }}><span className="chip t2">US launch 2027</span> Ether plans to start US projects next year: agree a pilot that starts once the US setup is ready.</p>}</div>
 
             <div className="card"><h2>Requirement</h2>
               <label className="f">Use cases<Area rows={3} value={(d.useCases || []).join(', ')} onCommit={v => save({ useCases: list(v) })} /></label>

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { amt, band, BOARD, closeOf, days, depActive, fdate, gate, hrs, inr, isOpen, now, prob, score, sla, SRCN, stalled, today, AES, FDES } from '../../shared/logic';
+import { amt, money, band, BOARD, closeOf, days, depActive, fdate, gate, hrs, inr, isOpen, now, prob, score, sla, SRCN, stalled, today, AES, FDES } from '../../shared/logic';
 import type { Deal } from '../../shared/types';
 import { useStore } from '../store';
+import { IcpCard, MarketCard } from './Markets';
+import { marketOf } from '../../shared/markets';
 import { Av, B, Fr, Kpis, SrcChip, TierChip, useOpen, type KpiT } from '../ui';
 
 export default function Dashboard() {
@@ -88,6 +90,8 @@ export default function Dashboard() {
           <div className="leg"><span><i style={{ background: 'var(--br)' }} />Tier 1</span><span><i style={{ background: 'var(--ink)' }} />Tier 2</span><span><i style={{ border: '2px solid var(--ink)' }} />Tier 3</span><span><i style={{ border: '2px dashed var(--red)' }} />Waiting, at its age</span></div></div>
       </div>
       <div className="g3">
+        <MarketCard deals={all} S={S} />
+        <IcpCard deals={all} S={S} />
         <div className="card"><h2>Forecast by expected close</h2><div className="cols">{fv.map((f, i) => <div key={f[0]}><b>{inr(f[1])}</b><u className={i === 0 ? 'c' : ''} style={{ height: `${Math.max(2, f[1] / fvm * 100)}%` }} />{f[0]}{i === 3 ? '+' : ''}</div>)}</div></div>
         <div className="card"><h2>Inbound by week</h2><div className="cols">{wv.map((w, i) => <div key={w[0]}><b>{w[1]}</b><u className={i === 5 ? 'c' : ''} style={{ height: `${Math.max(2, w[1] / wvm * 100)}%` }} />{w[0]}</div>)}</div></div>
         <div className="card"><h2>Inbound by source</h2>
@@ -101,7 +105,7 @@ export default function Dashboard() {
         <div className="card"><h2>Deals to push this week</h2>
           {push.length ? push.map(({ d, s }) => <div key={d.id} {...open$(d.id, false, 'li rl')}><div><TierChip t={s.tier} /> <B>{d.company}</B><br />
             <span className="sm mute">{d.stage} · {d.nextStep || 'no next step'}{d.nextDate && <> · <span className={d.nextDate < today() ? 'late' : ''}>{fdate(d.nextDate)}</span></>}</span></div>
-            <div style={{ textAlign: 'right' }}>{inr(A(d))}<br /><Av n={d.ae} /></div></div>) : <p className="mute">Nothing open.</p>}</div>
+            <div style={{ textAlign: 'right' }}>{money(d, A(d), S, true)}{marketOf(d) !== 'IN' && <span className="eq">≈ {inr(A(d))}</span>}<Av n={d.ae} /></div></div>) : <p className="mute">Nothing open.</p>}</div>
         <div className="card"><h2>Needs attention</h2>
           {at.length ? at.slice(0, 7).map(([d, t], i) => <div key={d.id + i} {...open$(d.id, false, 'li rl')}><div><B>{d.company}</B><br /><span className="sm late">{t}</span></div><Av n={d.ae} /></div>) : <p className="good">Nothing needs attention.</p>}</div>
         <div className="card"><h2>Recent activity</h2><div className="feed">

@@ -48,6 +48,8 @@ export interface Deal {
   domain?: string;
   industry?: string;
   hq?: string;
+  /** Market code (IN, SG, AE, JP, US). Blank means read it from the HQ or domain. */
+  market?: string;
   employees?: number | null;
   channel?: string;
   receivedAt: string;
@@ -69,6 +71,7 @@ export interface Deal {
   nextDate?: string;
   cadenceDays?: number;
   closeDate?: string;
+  /** Annual amount in the deal's own currency (see market). */
   amount?: number | string;
   tierOverride?: string;
   firstReplyAt?: string;
@@ -122,6 +125,8 @@ export interface Settings {
   aes: string;
   fdes: string;
   prob: Record<string, number>;
+  /** Rupees per unit of each foreign currency, e.g. { SGD: 68 }. */
+  fx?: Record<string, number>;
 }
 
 export interface Status {

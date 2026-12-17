@@ -2,6 +2,7 @@
    scoring, sizing, stage probabilities, routing, deployments and access all live here and are
    used by both the browser and the server. */
 import type { Deal, Extracted, Level, Member, Person, Settings, VerifyParsed } from './types';
+import { FX_DEF, fmtCur, fx, icpOf, marketOf, mkt } from './markets';
 
 export const STAGES = ['New inbound', 'Qualified', 'Discovery booked', 'Use-case workshop', 'Guided trial', 'Proposal', 'Security & procurement', 'Won', 'Lost', 'Nurture'];
 export const BOARD = STAGES.slice(0, 8);
@@ -12,7 +13,7 @@ export const ROLES = ['Champion', 'Economic buyer', 'IT / security', 'Procuremen
 export const SEN: Record<string, string> = { cxo: 'CXO or founder', vp: 'VP', director: 'Director or head', manager: 'Manager', ic: 'Individual contributor' };
 export const DEPS = ['Not stated', 'Ether cloud', 'Own VPC', 'On-prem'];
 const OPS = /retail|logist|bank|bfsi|financ|insur|staff|health|hospital|telecom|manufact|fmcg|food|hospitality|pharma|e-?commerce|supply/i;
-export const DEF: Settings = { builderShare: 5, builderPrice: 1500, userShare: 40, userPrice: 250, vpcFee: 1500000, onpremFee: 4000000, modelPerHead: 0, aes: 'Riya, Arjun, Meera', fdes: 'Karan, Sana, Aditya, Ishita, Vivek', prob: PROB_DEF };
+export const DEF: Settings = { builderShare: 5, builderPrice: 1500, userShare: 40, userPrice: 250, vpcFee: 1500000, onpremFee: 4000000, modelPerHead: 0, aes: 'Riya, Arjun, Meera', fdes: 'Karan, Sana, Aditya, Ishita, Vivek', prob: PROB_DEF, fx: { ...FX_DEF } };
 export const FDE_TEAM = [
   { n: 'Karan', full: 'Karan Mehta', focus: 'BFSI, on-prem and core banking' },
   { n: 'Sana', full: 'Sana Qureshi', focus: 'Healthcare, pharma and data privacy' },
@@ -50,7 +51,7 @@ export const PROOF = `Ether facts you may cite (from Ether's launch blog, Dec 20
 
 export const EXTRACT = `You turn an inbound enterprise sales email into a deal record for a sales team. Return ONLY JSON with these keys:
 {"company":string,"domain":string,"industry":string,"hq":string,"employees":number|null,"from":{"name":string,"title":string,"email":string},"stakeholders":[{"name":string,"title":string,"email":string,"role":"Champion"|"Economic buyer"|"IT / security"|"Procurement"|"User"|"Unknown"}],"useCases":[short noun phrases],"deployment":"Not stated"|"Ether cloud"|"Own VPC"|"On-prem","systems":[tool names mentioned],"signals":{"timeline":bool,"replacing":bool,"security":bool},"seniority":"cxo"|"vp"|"director"|"manager"|"ic","subject":string,"summary":string}
-Rules: use only what the email states. employees only if the email states a headcount, else null. Include the sender and everyone in CC in stakeholders. "timeline" = a date, quarter or urgency; "replacing" = an existing tool or contract being replaced; "security" = security review, data residency, VPC or on-prem. Domain from the sender's email. Use empty strings when unknown.`;
+Rules: use only what the email states. "hq" is "City, Country" when the country is stated or obvious. employees only if the email states a headcount, else null. Include the sender and everyone in CC in stakeholders. "timeline" = a date, quarter or urgency; "replacing" = an existing tool or contract being replaced; "security" = security review, data residency, VPC or on-prem. Domain from the sender's email. Use empty strings when unknown.`;
 
 /* helpers */
 export const now = () => Date.now();
@@ -76,9 +77,12 @@ export function score(d: Deal): Score {
   const sen = Math.min(20, (({ cxo: 20, vp: 16, director: 12, manager: 6, ic: 2 } as Record<string, number>)[d.seniority || ''] || 0) + it);
   const uc = Math.min(15, 5 * (d.useCases || []).length);
   const sg = d.signals || {}, sig = 5 * (['timeline', 'replacing', 'security'] as const).filter(k => sg[k]).length;
-  const fit = (OPS.test(d.industry || '') ? 10 : 0) + ((d.systems || []).length ? 5 : 0);
+  // Fit: Ether's ICP (logistics, compliance, insurance) scores highest, other ops-heavy industries next,
+  // plus evidence of messy internal ops (spreadsheets, email approvals...) or, failing that, named systems.
+  const ic = icpOf(d), core = ic.some(x => x.seg !== 'Messy internal ops'), messy = ic.some(x => x.seg === 'Messy internal ops');
+  const fit = Math.min(15, (core ? 10 : OPS.test(d.industry || '') ? 6 : 0) + (messy ? 5 : (d.systems || []).length ? 3 : 0));
   const en = d.engagement || {}, eng = (en.replied ? 4 : 0) + (en.meeting ? 4 : 0) + (en.more ? 2 : 0);
-  const parts: [string, number, number][] = [['Company size', size, 25], ['Stakeholder seniority', sen, 20], ['Use-case breadth', uc, 15], ['Intent signals', sig, 15], ['Fit', fit, 15], ['Engagement', eng, 10]];
+  const parts: [string, number, number][] = [['Company size', size, 25], ['Stakeholder seniority', sen, 20], ['Use-case breadth', uc, 15], ['Intent signals', sig, 15], ['Fit: ICP and messy ops', fit, 15], ['Engagement', eng, 10]];
   const total = parts.reduce((a, p) => a + p[1], 0);
   let tier = E && E < 1000 ? 3 : (total >= 75 || E >= 5000) ? 1 : total >= 50 ? 2 : 3;
   if (d.tierOverride) tier = +d.tierOverride;
@@ -91,7 +95,16 @@ export function size(d: Deal, S: Settings) {
   const landE = Math.round(E * Math.min(.4, .1 * Math.max(1, n)));
   return { land: E ? val(landE) + dep : 0, expand: E ? val(E) + dep : 0, landE };
 }
-export const amt = (d: Deal, S: Settings) => (+(d.amount || 0) > 0 ? +(d.amount as number) : size(d, S).land);
+/** The deal's currency and its rupee rate. */
+export const curOf = (d: Deal, S: Settings) => { const c = mkt(marketOf(d)).cur; return { cur: c, rate: fx(c, S) }; };
+/** Deal value in rupees: its own amount converted, else the estimate (which is in rupees). */
+export const amt = (d: Deal, S: Settings) => (+(d.amount || 0) > 0 ? +(d.amount as number) * curOf(d, S).rate : size(d, S).land);
+/** A rupee value shown in the deal's currency, with the Indian equivalent for foreign deals. */
+export function money(d: Deal, inrV: number, S: Settings, short = false) {
+  const { cur, rate } = curOf(d, S);
+  if (cur === 'INR') return inr(inrV);
+  return short ? fmtCur(inrV / rate, cur) : `${fmtCur(inrV / rate, cur)} (≈ ${inr(inrV)})`;
+}
 export const closeOf = (d: Deal) => d.closeDate || ymd(new Date(new Date(d.receivedAt || now()).getTime() + 60 * 864e5));
 export const isForm = (d: Pick<Deal, 'channel'>) => /form/i.test(d.channel || '');
 export const SRCN = (d: Pick<Deal, 'channel'>) => (isForm(d) ? 'Website form' : 'Email');
@@ -147,7 +160,9 @@ export const atLeast = (have: Level, need: Level) => RANK[have] >= RANK[need];
 
 /* deployments */
 export function comp(d: Deal) {
-  const i = (d.industry || '').toLowerCase(), c = ['DPDP Act 2023: notice, consent, purpose limits and breach reporting for personal data', 'CERT-In directions (2022): report cyber incidents within 6 hours and keep logs for 180 days'];
+  const i = (d.industry || '').toLowerCase(), m = marketOf(d);
+  if (m !== 'IN') return compIntl(d, m, i);
+  const c = ['DPDP Act 2023: notice, consent, purpose limits and breach reporting for personal data', 'CERT-In directions (2022): report cyber incidents within 6 hours and keep logs for 180 days'];
   if (/bank|nbfc|financ/.test(i)) c.push('RBI Master Direction on outsourcing of IT services (2023): due diligence, audit rights, exit plan', 'RBI rules on storing payment system data only in India');
   if (/insur/.test(i)) c.push('IRDAI information and cyber security guidelines (2023)');
   if (/broking|securit/.test(i)) c.push('SEBI cyber security and cyber resilience framework (CSCRF, 2024)');
@@ -156,6 +171,29 @@ export function comp(d: Deal) {
   if (/telecom/.test(i)) c.push('Telecom licence security conditions on subscriber data; call recording consent');
   if (/customer experience|bpm|bpo/.test(i)) c.push('Flow-down clauses from BFSI end clients (RBI, IRDAI audit rights); call recording consent');
   if (d.deployment === 'On-prem' || d.deployment === 'Own VPC') c.push('Data residency: data and model endpoints stay in the client environment in India');
+  return c;
+}
+/** Starting checklist outside India. A prompt for the review, not legal advice: confirm with counsel. */
+function compIntl(d: Deal, m: string, i: string) {
+  const fin = /bank|financ|insur|takaful|payment/.test(i), ins = /insur|takaful/.test(i), c: string[] = [];
+  if (m === 'SG') {
+    c.push('PDPA 2012: consent, purpose limits, protection and data breach notification to the PDPC');
+    if (fin) c.push('MAS Technology Risk Management Guidelines and MAS Outsourcing Guidelines (third-party and cloud risk)');
+  }
+  if (m === 'AE') {
+    c.push('UAE Personal Data Protection Law (Federal Decree-Law 45 of 2021); DIFC or ADGM data protection rules if the client sits in a free zone');
+    if (fin) c.push(ins ? 'Central Bank of the UAE insurance regulations, including outsourcing and IT controls' : 'Central Bank of the UAE outsourcing and IT controls');
+  }
+  if (m === 'JP') {
+    c.push('APPI (Act on the Protection of Personal Information): purpose of use, cross-border transfer consent or equivalent safeguards');
+    if (fin) c.push('FSA guidance on IT systems risk and outsourcing for financial institutions');
+  }
+  if (m === 'US') {
+    c.push('State privacy laws where data subjects live (for example CCPA/CPRA in California); SOC 2 report usually requested');
+    if (fin) c.push(ins ? 'State insurance data security laws based on the NAIC model law' : 'GLBA safeguards rule for customer financial data');
+    if (/health|hospital/.test(i)) c.push('HIPAA business associate agreement for patient data');
+  }
+  c.push(`Data residency: agree where data and model endpoints run (${mkt(m).region})`, 'Confirm the list with the client\'s counsel: this is a starting checklist, not legal advice');
   return c;
 }
 export function defApprovals(d: Deal) {
@@ -234,11 +272,13 @@ export function formExtractPrompt(F: { name: string; title?: string; email: stri
 export function gmailExtractPrompt(rawThreadJson: string) { return `${EXTRACT}\n\nGmail thread (first messages, JSON):\n${rawThreadJson}`; }
 export function draftPrompt(d: Deal, kind: 'reply' | 'proposal') {
   const s = score(d), isP = kind === 'proposal';
-  const brief = JSON.stringify({ company: d.company, industry: d.industry, hq: d.hq, employees: d.employees, tier: s.tier, stage: d.stage, from: d.from, stakeholders: d.stakeholders, useCases: d.useCases, deployment: d.deployment, systems: d.systems, signals: d.signals, emailSubject: d.subject, emailBody: d.body, owner: d.ae, engineer: d.fde });
+  const m = mkt(marketOf(d)), ic = icpOf(d).map(x => x.seg);
+  const brief = JSON.stringify({ company: d.company, industry: d.industry, hq: d.hq, market: m.name, currency: m.cur, marketStatus: m.status, icp: ic, quotedAmount: +(d.amount || 0) > 0 ? `${d.amount} ${m.cur} a year` : undefined, employees: d.employees, tier: s.tier, stage: d.stage, from: d.from, stakeholders: d.stakeholders, useCases: d.useCases, deployment: d.deployment, systems: d.systems, signals: d.signals, emailSubject: d.subject, emailBody: d.body, owner: d.ae, engineer: d.fde });
   const ask = isP
     ? `Write a one-page proposal in plain text (no markdown symbols, use short headings in sentence case on their own lines) from Ether to ${d.company}. Sections: Their goals (from the email), Proposed use cases (one line each: what Ether would build and the closest matching Eternal result from the facts, only where it genuinely matches), Deployment and controls, Guided trial plan (4 weeks, week by week, who is involved from both sides), Commercials (say pricing follows Ether's price book and will be confirmed; do not quote any figure), Next steps with owners. Under 450 words. Never invent facts, numbers or customers beyond the list.`
     : `Write the first reply email from ${d.ae || 'the account executive'} at Ether to ${d.from?.name || 'the sender'}. Plain text, under 150 words, warm and specific to their use cases, cite at most one matching fact from the list, offer a live walkthrough on their use case with two time options this week, ${s.tier === 1 ? 'mention that a forward-deployed engineer will join' : 'keep it light'}${d.deployment !== 'Not stated' ? ', confirm Ether supports their deployment preference' : ''}. No pricing. Start with "Hi" and the first name. Sign off with the owner's first name and "Ether". Return only the email body.`;
-  return `${PROOF}\n\nDeal:\n${brief}\n\n${ask}`;
+  const note = m.id === 'IN' ? '' : `\nThis is a ${m.name} deal: quote any price in ${m.cur}, not rupees, and refer to ${m.name} data protection rules, not Indian ones.${m.id === 'US' ? ' Ether plans to start US projects in 2027: propose a pilot timed for that.' : ''}`;
+  return `${PROOF}\n\nDeal:\n${brief}\n\n${ask}${note}`;
 }
 export function verifyParsePrompt(people: { name: string; email?: string }[], raw: string) {
   return `From this enrichment result, return ONLY JSON {"employees":number|null,"industry":string,"hq":string,"people":[{"email":string,"name":string,"title":string,"found":boolean}]}. "found" is true only when the result clearly contains that person at this company. Use null or "" when absent.\nPeople asked about: ${JSON.stringify(people)}\nResult:\n${raw}`;

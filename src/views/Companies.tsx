@@ -1,4 +1,5 @@
-import { amt, band, fdate, inr, isOpen, num, score } from '../../shared/logic';
+import { amt, band, fdate, inr, isOpen, money, num, score } from '../../shared/logic';
+import { icpOf, marketOf, mkt } from '../../shared/markets';
 import type { Deal, Person } from '../../shared/types';
 import { useStore } from '../store';
 import { Av, B, SortHead, sortBy, TierChip, useOpen, useSort } from '../ui';
@@ -19,11 +20,11 @@ export function Companies() {
   return (
     <section className="view on" id="v-companies"><div className="vh"><div><h1>Companies</h1><p className="mute sm" style={{ margin: '6px 0 0' }}>{cs.length} companies</p></div></div>
       <div className="card" style={{ padding: '6px 10px' }}><div className="scroll"><table className="stack">
-        <SortHead sort={sort} onSort={toggle} cols={[['name', 'Company'], ['emp', 'Employees'], ['', 'Industry'], ['tier', 'Best tier'], ['value', 'Open value'], ['', 'Deals'], ['last', 'Last activity']]} />
+        <SortHead sort={sort} onSort={toggle} cols={[['name', 'Company'], ['emp', 'Employees'], ['', 'Industry, market and ICP'], ['tier', 'Best tier'], ['value', 'Open value'], ['', 'Deals'], ['last', 'Last activity']]} />
         <tbody>{rows.map(c => <tr key={c.name + c.domain} {...open$(c.deals[0].id)}>
           <td><B>{c.name}</B><br /><span className="sm mute">{c.domain || ''}{c.hq ? ' · ' + c.hq : ''}</span></td>
           <td>{c.employees ? num(c.employees) : '–'}<br /><span className="sm mute">{band(+(c.employees || 0))}</span></td>
-          <td className="sm">{c.industry || ''}</td><td><TierChip t={c.tier} /></td><td>{inr(c.value)}</td>
+          <td className="sm">{c.industry || ''}<br /><span className="mute">{mkt(marketOf(c.deals[0])).name}</span>{[...new Set(c.deals.flatMap(d => icpOf(d).map(x => x.seg)))].map(x => <span key={x}> <span className="chip icp">{x}</span></span>)}</td><td><TierChip t={c.tier} /></td><td>{marketOf(c.deals[0]) === 'IN' ? inr(c.value) : <>{money(c.deals[0], c.value, S, true)}<span className="eq">≈ {inr(c.value)}</span></>}</td>
           <td className="sm">{c.deals.map(d => d.stage).join(', ')}</td><td className="sm">{fdate(c.last)}</td>
         </tr>)}</tbody></table></div></div>
     </section>

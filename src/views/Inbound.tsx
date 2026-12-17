@@ -3,6 +3,7 @@ import { FORM_SIZES, hrs, isForm, now, score, sla, SRCN, waitingList } from '../
 import type { FormLead } from '../../shared/types';
 import { api, type GmailThreadSummary } from '../api';
 import { useStore } from '../store';
+import { icpOf, marketOf, mkt } from '../../shared/markets';
 import { B, SrcChip, TierChip, useOpen } from '../ui';
 
 const EMPTY_FORM: FormLead = { name: '', title: '', email: '', phone: '', company: '', size: '', message: '' };
@@ -61,7 +62,7 @@ export default function Inbound() {
         <div>{w.length ? w.map(({ d, s, h }) => {
           const left = sla(s.tier) - h;
           return <div key={d.id} {...open$(d.id, false, 'qi rl')}><TierChip t={s.tier} />
-            <div><B>{d.company}</B> <SrcChip d={d} /> <span className="sm mute">· {d.from?.name || ''}{d.from?.title ? ', ' + d.from.title : ''} · score {s.total}</span><br /><span className="sm">{d.subject || ''}</span></div>
+            <div><B>{d.company}</B> <SrcChip d={d} />{icpOf(d).slice(0, 1).map(x => <span key={x.seg}> <span className="chip icp">{x.seg}</span></span>)}{marketOf(d) !== 'IN' && <span className="sm"> · {mkt(marketOf(d)).name}</span>} <span className="sm mute">· {d.from?.name || ''}{d.from?.title ? ', ' + d.from.title : ''} · score {s.total}</span><br /><span className="sm">{d.subject || ''}</span></div>
             <span className={`sm ${left < 1 ? 'late' : 'mute'}`} style={{ whiteSpace: 'nowrap' }}>{left < 0 ? Math.abs(left).toFixed(1) + ' h over' : left.toFixed(1) + ' h left'}</span></div>;
         }) : <p className="good">Every inbound has had a first reply.</p>}</div></div>
 

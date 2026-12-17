@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { AES, amt, BOARD, days, inr, isOpen, OPENST, prob, score, SRCN, STAGES, stalled } from '../../shared/logic';
 import type { Deal } from '../../shared/types';
 import { useStore } from '../store';
+import { IcpCard, MarketCard } from './Markets';
+import { ICPS, icpOf, MARKETS, marketOf } from '../../shared/markets';
 import { Av, B, Kpis, TierChip, useOpen, type KpiT } from '../ui';
 
 export default function Analytics() {
   const { deals, S, team } = useStore();
   const open$ = useOpen();
-  const [o, setO] = useState(''), [t, setT] = useState(''), [ind, setInd] = useState(''), [sr, setSr] = useState('');
+  const [o, setO] = useState(''), [t, setT] = useState(''), [ind, setInd] = useState(''), [sr, setSr] = useState(''), [mk, setMk] = useState(''), [ic, setIc] = useState('');
   const A = (d: Deal) => amt(d, S), P = (st: string) => prob(st, S);
   const indOf = (d: Deal) => (d.industry || 'Other').split(' · ')[0];
   const industries = [...new Set(deals.map(indOf))].sort();
 
-  const all = deals.filter(d => (!sr || SRCN(d) === sr) && (!o || d.ae === o) && (!t || String(score(d).tier) === t) && (!ind || (d.industry || '').split(' · ')[0] === ind));
+  const all = deals.filter(d => (!sr || SRCN(d) === sr) && (!o || d.ae === o) && (!t || String(score(d).tier) === t) && (!ind || (d.industry || '').split(' · ')[0] === ind) && (!mk || marketOf(d) === mk) && (!ic || (ic === 'none' ? !icpOf(d).length : icpOf(d).some(x => x.seg === ic))));
   const open = all.filter(isOpen), won = all.filter(d => d.stage === 'Won'), lost = all.filter(d => d.stage === 'Lost');
 
   const filters = (
@@ -21,6 +23,8 @@ export default function Analytics() {
       <select aria-label="Tier" value={t} onChange={e => setT(e.target.value)}><option value="">All tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
       <select aria-label="Industry" value={ind} onChange={e => setInd(e.target.value)}><option value="">All industries</option>{industries.map(p => <option key={p}>{p}</option>)}</select>
       <select aria-label="Source" value={sr} onChange={e => setSr(e.target.value)}><option value="">All sources</option><option>Website form</option><option>Email</option></select>
+      <select aria-label="Market" value={mk} onChange={e => setMk(e.target.value)}><option value="">All markets</option>{MARKETS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+      <select aria-label="ICP" value={ic} onChange={e => setIc(e.target.value)}><option value="">Any ICP</option>{ICPS.map(i => <option key={i}>{i}</option>)}<option value="none">Outside ICP</option></select>
     </div>
   );
   if (!all.length) return <section className="view on" id="v-analytics"><div className="vh"><div><h1>Pipeline analytics</h1><p className="mute" style={{ margin: '6px 0 0' }}>No deals match these filters.</p></div>{filters}</div></section>;
@@ -71,6 +75,8 @@ export default function Analytics() {
           <div>{big.map(d => <div key={d.id} {...open$(d.id, false, 'li rl')}><div><B>{d.company}</B> <TierChip t={score(d).tier} /><br /><span className="sm mute">{d.stage} · {P(d.stage)}%{stalled(d) && <> · <span className="late">stalled</span></>}</span></div><span>{inr(A(d))}</span></div>)}</div></div>
       </div>
       <div className="g3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,460px),1fr))' }}>
+        <MarketCard deals={all} S={S} />
+        <IcpCard deals={all} S={S} />
         <div className="card"><h2>Value by stage and tier</h2>
           {sv.map(([s, v, n]) => { const tot = v[0] + v[1] + v[2]; return <div className="sr" key={s}><span>{s}</span><div className="stk" style={{ width: `${Math.max(2, tot / sm * 100)}%` }}>{v.map((x, k) => x ? <i key={k} className={`k${k + 1}`} style={{ width: `${x / Math.max(1, tot) * 100}%` }} title={`Tier ${k + 1}: ${inr(x)}`} /> : null)}</div><em>{n} · {inr(tot)}</em></div>; })}
           <div className="lg"><span><i className="k1" />Tier 1</span><span><i className="k2" />Tier 2</span><span><i className="k3" />Tier 3</span></div></div>

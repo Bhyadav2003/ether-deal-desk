@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { AES, amt, BOARD, closeOf, days, fdate, FDES, inr, isForm, isOpen, num, prob, score, SRCN, STAGES, stalled, today } from '../../shared/logic';
+import { AES, amt, curOf, money, BOARD, closeOf, days, fdate, FDES, inr, isForm, isOpen, num, prob, score, SRCN, STAGES, stalled, today } from '../../shared/logic';
 import type { Deal } from '../../shared/types';
+import { ICPS, icpOf, MARKETS, marketOf, mkt } from '../../shared/markets';
 import { useStore } from '../store';
 import { Av, B, SortHead, sortBy, SrcChip, TierChip, useOpen, useSort } from '../ui';
 
@@ -8,7 +9,7 @@ export default function Deals() {
   const { deals, S, team, canEdit, saveDeal, openPanel } = useStore();
   const open$ = useOpen();
   const [layout, setLayout] = useState<'board' | 'table'>('board');
-  const [ft, setFt] = useState(''), [fo, setFo] = useState(''), [fs, setFs] = useState(''), [fop, setFop] = useState('open');
+  const [ft, setFt] = useState(''), [fo, setFo] = useState(''), [fs, setFs] = useState(''), [fop, setFop] = useState('open'), [fm, setFm] = useState(''), [fi, setFi] = useState('');
   const [sort, toggle] = useSort(['score', -1], ['company', 'stage', 'ae', 'close']);
   const [dragId, setDragId] = useState<string | null>(null), [over, setOver] = useState<string | null>(null);
   const [live, setLive] = useState('');
@@ -17,7 +18,7 @@ export default function Deals() {
   const A = (d: Deal) => amt(d, S), P = (st: string) => prob(st, S);
   const people = [...AES(team), ...FDES(team)];
 
-  const ds = deals.filter(d => (!fs || SRCN(d) === fs) && (fop === 'all' || isOpen(d)) && (!ft || String(score(d).tier) === ft) && (!fo || d.ae === fo || d.fde === fo));
+  const ds = deals.filter(d => (!fs || SRCN(d) === fs) && (fop === 'all' || isOpen(d)) && (!ft || String(score(d).tier) === ft) && (!fo || d.ae === fo || d.fde === fo) && (!fm || marketOf(d) === fm) && (!fi || (fi === 'none' ? !icpOf(d).length : icpOf(d).some(x => x.seg === fi))));
   const tot = ds.reduce((a, d) => a + A(d), 0);
   const stages = fop === 'all' ? STAGES : BOARD;
 
@@ -43,12 +44,14 @@ export default function Deals() {
 
   return (
     <section className="view on" id="v-deals">
-      <div className="vh"><div><h1>Deals</h1><p className="mute sm" style={{ margin: '6px 0 0' }}>{ds.length} deals · {inr(tot)} · weighted {inr(ds.filter(isOpen).reduce((a, d) => a + A(d) * P(d.stage) / 100, 0))}</p></div>
+      <div className="vh"><div><h1>Deals</h1><p className="mute sm" style={{ margin: '6px 0 0' }}>{ds.length} deals · {inr(tot)} · weighted {inr(ds.filter(isOpen).reduce((a, d) => a + A(d) * P(d.stage) / 100, 0))}{ds.some(d => marketOf(d) !== 'IN') ? ' · totals in ₹, foreign deals converted' : ''}</p></div>
         <div className="tg" role="group" aria-label="Layout"><button aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>Board</button><button aria-pressed={layout === 'table'} onClick={() => setLayout('table')}>Table</button></div></div>
       <div className="tools">
         <select aria-label="Tier" value={ft} onChange={e => setFt(e.target.value)}><option value="">All tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
         <select aria-label="Owner" value={fo} onChange={e => setFo(e.target.value)}><option value="">All owners</option>{people.map(p => <option key={p}>{p}</option>)}</select>
         <select aria-label="Source" value={fs} onChange={e => setFs(e.target.value)}><option value="">All sources</option><option>Website form</option><option>Email</option></select>
+        <select aria-label="Market" value={fm} onChange={e => setFm(e.target.value)}><option value="">All markets</option>{MARKETS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+        <select aria-label="ICP" value={fi} onChange={e => setFi(e.target.value)}><option value="">Any ICP</option>{ICPS.map(i => <option key={i}>{i}</option>)}<option value="none">Outside ICP</option></select>
         <select aria-label="Status" value={fop} onChange={e => setFop(e.target.value)}><option value="open">Open deals</option><option value="all">All deals</option></select>
       </div>
       <p className="sr-only" aria-live="polite">{live}</p>
@@ -67,12 +70,12 @@ export default function Deals() {
                   const s = score(d), w = !d.firstReplyAt && isOpen(d);
                   return (
                     <div key={d.id} className={`dc${dragId === d.id ? ' drag' : ''}`} draggable={ed} data-id={d.id} tabIndex={0} role="listitem"
-                      aria-label={`${d.company}, ${st}, Tier ${s.tier}, ${inr(A(d))}`}
+                      aria-label={`${d.company}, ${st}, Tier ${s.tier}, ${money(d, A(d), S)}`}
                       onDragStart={e => { if (!ed) { e.preventDefault(); return; } setDragId(d.id); try { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'move'; } catch { /* ignore */ } }}
                       onDragEnd={() => { setDragId(null); setOver(null); }}
                       onClick={() => openPanel(d.id)} onKeyDown={e => cardKey(e, d)}>
                       <div className="r"><B>{d.company}</B><TierChip t={s.tier} /></div>
-                      <div className="r"><span>{inr(A(d))}</span><Av n={d.ae} /></div>
+                      <div className="r"><span>{money(d, A(d), S, true)}{curOf(d, S).cur !== 'INR' && <span className="eq">≈ {inr(A(d))} · {mkt(marketOf(d)).name}</span>}</span><Av n={d.ae} /></div>
                       <div className="r"><span className={`sm ${w || stalled(d) ? 'late' : 'mute'}`}>{w ? 'Awaiting reply' : stalled(d) ? 'Stalled' : 'Close ' + fdate(closeOf(d))}</span>{isForm(d) && <SrcChip d={d} />}</div>
                     </div>
                   );
@@ -86,8 +89,8 @@ export default function Deals() {
           <tbody>{rows.map(d => {
             const s = score(d), lt = days(d.lastTouchAt), w = !d.firstReplyAt && isOpen(d);
             return <tr key={d.id} {...open$(d.id)}>
-              <td><B>{d.company}</B> <SrcChip d={d} /><br /><span className="sm mute">{d.industry || ''}{d.employees ? ' · ' + num(d.employees) + ' people' : ''}</span></td>
-              <td>{inr(A(d))}</td><td><TierChip t={s.tier} /> {s.total}</td>
+              <td><B>{d.company}</B> <SrcChip d={d} /><br /><span className="sm mute">{d.industry || ''}{d.employees ? ' · ' + num(d.employees) + ' people' : ''} · {mkt(marketOf(d)).name}</span></td>
+              <td>{money(d, A(d), S, true)}{curOf(d, S).cur !== 'INR' && <span className="eq">≈ {inr(A(d))}</span>}</td><td><TierChip t={s.tier} /> {s.total}</td>
               <td className="sm">{d.stage}<br /><span className="mute">{P(d.stage)}%</span></td>
               <td><Av n={d.ae} /> <span className="sm">{d.ae || ''}</span></td>
               <td className="sm">{fdate(closeOf(d))}</td>

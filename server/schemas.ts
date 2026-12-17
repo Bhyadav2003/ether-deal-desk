@@ -1,6 +1,7 @@
 /* Request body validation. Unknown keys are stripped. */
 import { z } from 'zod';
 import { STAGES } from '../shared/logic';
+import { MARKET_IDS } from '../shared/markets';
 
 const str = (max = 2000) => z.string().max(max);
 const opt = (max = 2000) => str(max).optional();
@@ -18,7 +19,7 @@ const Deployment = z.object({
 const Form = z.object({ name: str(200), title: opt(200), email: str(320), phone: opt(60), company: str(200), size: str(60), message: opt(10000) });
 
 const dealFields = {
-  code: opt(40), company: str(200), domain: opt(253), industry: opt(200), hq: opt(200),
+  code: opt(40), company: str(200), domain: opt(253), industry: opt(200), hq: opt(200), market: z.union([z.enum(MARKET_IDS), z.literal('')]).optional(),
   employees: z.number().min(0).max(1e8).nullable().optional(), channel: opt(40), receivedAt: date, subject: opt(1000),
   from: Person.partial().optional(), stakeholders: z.array(Person).max(100).optional(), body: opt(100000),
   useCases: z.array(str(300)).max(50).optional(), cases: z.array(str(40)).max(50).optional(), deployment: opt(40),
@@ -53,6 +54,7 @@ const money = z.number().min(0).max(1e12);
 export const SettingsPut = z.object({
   builderShare: money, builderPrice: money, userShare: money, userPrice: money, vpcFee: money, onpremFee: money, modelPerHead: money,
   aes: str(500), fdes: str(500), prob: z.record(z.enum(STAGES as [string, ...string[]]), z.number().min(0).max(100)),
+  fx: z.partialRecord(z.enum(['SGD', 'AED', 'JPY', 'USD']), z.number().positive().max(1e6)),
 }).partial();
 
 export const ExtractReq = z.discriminatedUnion('kind', [

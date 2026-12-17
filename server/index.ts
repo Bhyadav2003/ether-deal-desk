@@ -106,7 +106,7 @@ app.get('/api/settings', (_req, res) => { res.json(assumptions()); });
 app.put('/api/settings', requireAccess('setup', 'edit'), (req, res) => {
   const p = body(S.SettingsPut, req);
   const cur = assumptions();
-  const next = { ...cur, ...p, prob: { ...cur.prob, ...(p.prob || {}) } };
+  const next = { ...cur, ...p, prob: { ...cur.prob, ...(p.prob || {}) }, fx: { ...cur.fx, ...(p.fx || {}) } };
   settings.set('assumptions', next);
   res.json(next);
 });

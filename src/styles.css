@@ -196,3 +196,8 @@ main{padding:24px 28px 70px}
 @media(max-width:980px){.cvg{grid-template-columns:minmax(0,1fr)}.cvlist{position:static;max-height:none}}
 .cvacc{margin-bottom:16px;padding:14px 18px}.cvacc>summary{cursor:pointer;list-style-position:outside;margin-left:16px}.cvacc>summary::marker{color:var(--mute)}
 .cvacc .cvah{padding:0;align-items:flex-start;margin-bottom:8px}.cvacc table{margin-top:4px}
+/* markets and ICP */
+.chip.icp{background:#eaf4ee;border-color:#cfe5d7;color:#0f6b3a;font-weight:500}
+.chip.mk,.mk{font-weight:500}
+.chip.mk{background:transparent;color:var(--ink,inherit)}
+.eq{display:block;font-size:12px;color:var(--mute);font-weight:400}

@@ -55,6 +55,16 @@ This wipes the database and loads the sample data again. **Setup → Load sample
 - Its disk is temporary, so every restart re-seeds the sample data. Visitors' edits do not last, which keeps a public demo clean.
 - There is no login: anyone with the link can use "Viewing as" and edit. Leave the API keys unset for a public demo.
 
+## Markets, currencies and ICP
+
+Ether runs projects in **India, Singapore, the UAE and Japan**, and plans to start in the **US in 2027**.
+
+- Each deal has a market (set in the deal panel, or read from its HQ or email domain). Its amount is entered and shown in that market's currency (SGD, AED, JPY, USD), with the **Indian-equivalent size** beside it.
+- All totals, forecasts and charts are in rupees, using the rates in **Deal sizing → Markets and exchange rates** (defaults are approximate: replace them with your finance team's rates).
+- The compliance checklist and Claude drafts follow the deal's market (for example PDPA in Singapore, the UAE PDPL, APPI in Japan). It is a starting checklist, not legal advice.
+- **Ideal customer profile**: logistics, compliance, insurance and companies with messy internal ops (spreadsheets, email approvals, WhatsApp hand-offs). Matching deals get an ICP tag and score higher on Fit. Dashboard and Analytics show pipeline by market and by ICP, and Deals and Analytics can filter by both.
+- The sample data includes one fictional deal per foreign market: Straits Freight Logistics (Singapore), Gulf Shield Insurance (UAE), Hoshino Trading Co. (Japan) and Harborline 3PL (US, pilot for the 2027 launch).
+
 ## Environment variables
 
 Every key stays on the server. The browser never receives one. It only sees `/api/status`, which reports which integrations are on.

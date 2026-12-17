@@ -1,5 +1,5 @@
 /* Sample deals, copied verbatim from buildSample() in ether-deal-desk-reference.html.
-   Companies and people are fictional. All dates are relative to the base date. */
+   Companies and people are fictional. s16 to s19 are the international deals (Singapore, UAE, Japan, US). All dates are relative to the base date. */
 import type { Deal } from './types';
 
 export function buildSample(base: Date): Deal[] {
@@ -168,6 +168,49 @@ signals:{timeline:false,replacing:false,security:true},seniority:'cxo',engagemen
 stage:'Proposal',ae:'Arjun',fde:'Karan',nextStep:'Send revised proposal with security annex',nextDate:ymd(2),cadenceDays:3,closeDate:ymd(25),
 firstReplyAt:t(8,1.2),lastTouchAt:t(3),touches:[T(t(8,1.2),'Email','Replied','Arjun'),T(t(5),'Meeting','Discovery with COO and CISO','Karan'),T(t(3),'Email','Proposal sent','Arjun')],notes:'',
 dep:{stage:'Scoping',effortDays:null,loggedHours:8,goLive:ymd(60),integrations:[I('Back-office system','Planned'),I('Freshdesk','Planned'),I('AWS Mumbai VPC','Planned')],
- approvals:[A('Client InfoSec questionnaire','Client','Pending'),A('Data processing agreement','Both','Pending'),A('Ether legal counsel review','Ether','Pending'),A('Client compliance officer sign-off','Client','Pending'),A('Change advisory board','Client','Pending'),A('Business UAT sign-off','Client','Pending')],risks:''}}
+ approvals:[A('Client InfoSec questionnaire','Client','Pending'),A('Data processing agreement','Both','Pending'),A('Ether legal counsel review','Ether','Pending'),A('Client compliance officer sign-off','Client','Pending'),A('Change advisory board','Client','Pending'),A('Business UAT sign-off','Client','Pending')],risks:''}},
+/* International deals: one per market outside India. Fictional companies and people; amounts are in each market's currency. */
+{id:'s16',code:'ETH-0114',company:'Straits Freight Logistics',domain:'straitsfreight.example',industry:'Logistics · Freight forwarding',hq:'Singapore',market:'SG',employees:2800,channel:'Email',
+receivedAt:t(9,2),subject:'Shipment exceptions and carrier invoice checks across 6 ASEAN hubs',
+from:P('Wei Ling Tan','Head of Operations Excellence','weiling.tan@straitsfreight.example','Champion',1),
+stakeholders:[P('Wei Ling Tan','Head of Operations Excellence','weiling.tan@straitsfreight.example','Champion',1),P('Marcus Lim','Chief Financial Officer','marcus.lim@straitsfreight.example','Economic buyer',0),P('Arun Pillai','IT Security Lead','arun.pillai@straitsfreight.example','IT / security',0)],
+body:'Hi Ether team,\n\nWe forward ocean and air freight through hubs in Singapore, Jakarta, Ho Chi Minh City, Bangkok, Manila and Port Klang. Shipment exceptions (missed cut-offs, customs holds, rolled bookings) are tracked in a shared spreadsheet and chased on WhatsApp groups with carriers. Our finance team checks about 9,000 carrier invoices a month by hand against quotes.\n\nWe read how Zomato cut delivery partner request resolution from 7-8 hours to 2-3. We want the same for exceptions, plus an agent that matches invoices to rate cards. We use CargoWise, Microsoft 365 and NetSuite. Data has to stay in Singapore. Marcus (CFO) wants a business case before Q2.\n\nBest,\nWei Ling',
+useCases:['Shipment exception handling','Carrier invoice matching','Customs hold alerts'],cases:['partner','close'],deployment:'Own VPC',systems:['CargoWise','Microsoft 365','NetSuite','WhatsApp'],
+signals:{timeline:true,replacing:false,security:true},seniority:'director',engagement:{replied:true,meeting:true,more:true},
+stage:'Discovery booked',ae:'Riya',fde:'Ishita',nextStep:'Discovery with ops and finance in Singapore (video)',nextDate:ymd(3),cadenceDays:3,closeDate:ymd(70),amount:240000,
+firstReplyAt:t(9,5),lastTouchAt:t(2),touches:[T(t(9,5),'Email','Replied with the delivery partner requests story','Riya'),T(t(2),'Call','Booked discovery; CFO joins','Riya')],notes:'Quoted in SGD. Singapore data residency.'},
+
+{id:'s17',code:'ETH-0115',company:'Gulf Shield Insurance',domain:'gulfshield.example',industry:'Insurance · Motor and health',hq:'Dubai, UAE',market:'AE',employees:1900,channel:'Form',
+receivedAt:t(21),subject:'Claims intake, document checks and call QA in Arabic and English',
+from:P('Omar Al Hashimi','Chief Operating Officer','omar.alhashimi@gulfshield.example','Champion',1),
+stakeholders:[P('Omar Al Hashimi','Chief Operating Officer','omar.alhashimi@gulfshield.example','Champion',1),P('Priya Menon','Head of Claims','priya.menon@gulfshield.example','User',1),P('Khalid Rahman','Chief Information Security Officer','khalid.rahman@gulfshield.example','IT / security',0),P('Sara Haddad','Procurement Manager','sara.haddad@gulfshield.example','Procurement',0)],
+body:'We handle about 14,000 motor and health claims a month. Intake comes by email, WhatsApp and a portal, and adjusters re-key documents into our core system. Approvals above AED 20,000 go round by email. We want agents for claims intake, document completeness checks and scoring every claims call in Arabic and English. We saw District in the UAE uses Ether for offer inventory. Must run in our Azure UAE North tenant.',
+useCases:['Claims intake','Document completeness checks','Claims call quality scoring'],cases:['calls','inventory'],deployment:'Own VPC',systems:['Azure','Guidewire','Genesys','WhatsApp Business'],
+signals:{timeline:true,replacing:true,security:true},seniority:'cxo',engagement:{replied:true,meeting:true,more:true},
+stage:'Proposal',ae:'Arjun',fde:'Karan',nextStep:'Walk COO and CISO through the proposal',nextDate:ymd(2),cadenceDays:3,closeDate:ymd(30),amount:650000,
+firstReplyAt:t(21,-1.5),lastTouchAt:t(4),touches:[T(t(21,-1.5),'Email','Replied','Arjun'),T(t(14),'Meeting','Use-case workshop with claims team','Karan'),T(t(4),'Email','Proposal sent in AED','Arjun')],notes:'Quoted in AED. Replacing a rules engine at renewal.',
+form:{name:'Omar Al Hashimi',title:'Chief Operating Officer',email:'omar.alhashimi@gulfshield.example',company:'Gulf Shield Insurance',size:'1,001–5,000 employees',message:'Claims intake, document checks and call QA in Arabic and English. Must run in our Azure UAE North tenant.'},
+dep:{stage:'Scoping',effortDays:null,loggedHours:16,goLive:ymd(75),integrations:[I('Guidewire ClaimCenter','Planned'),I('Genesys recordings','Planned'),I('Azure UAE North VPC','Planned'),I('Entra ID SSO','Planned')],
+ approvals:[A('Client InfoSec questionnaire','Client','Pending'),A('Data processing agreement','Both','Pending'),A('Ether legal counsel review','Ether','Pending'),A('Client IT outsourcing committee','Client','Pending'),A('Change advisory board','Client','Pending'),A('Business UAT sign-off','Client','Pending')],risks:'Arabic call scoring accuracy to be proven in the trial.'}},
+
+{id:'s18',code:'ETH-0116',company:'Hoshino Trading Co.',domain:'hoshinotrading.example',industry:'Trading · Compliance and export control',hq:'Osaka, Japan',market:'JP',employees:5200,channel:'Email',
+receivedAt:t(16),subject:'Export control screening and supplier compliance checks',
+from:P('Kenji Watanabe','General Manager, Compliance','kenji.watanabe@hoshinotrading.example','Champion',1),
+stakeholders:[P('Kenji Watanabe','General Manager, Compliance','kenji.watanabe@hoshinotrading.example','Champion',1),P('Yuki Sato','Executive Officer, Corporate Planning','yuki.sato@hoshinotrading.example','Economic buyer',0),P('Daisuke Mori','IT Infrastructure Manager','daisuke.mori@hoshinotrading.example','IT / security',0)],
+body:'Our compliance team screens about 3,000 counterparties and shipments a month for export control and sanctions. Today it is Excel checklists, PDFs and email approvals between 4 offices, and audit evidence is hard to find. We want an agent to pre-screen, draft the check record and route approvals, plus a supplier compliance questionnaire app. Data must stay in Japan.',
+useCases:['Export control pre-screening','Approval routing with audit trail','Supplier compliance questionnaires'],cases:['oncall','hiring'],deployment:'Own VPC',systems:['SAP S/4HANA','Microsoft 365','Box'],
+signals:{timeline:false,replacing:false,security:true},seniority:'director',engagement:{replied:true,meeting:true,more:true},
+stage:'Use-case workshop',ae:'Meera',fde:'Vivek',nextStep:'Workshop with Osaka and Tokyo compliance leads',nextDate:ymd(4),cadenceDays:4,closeDate:ymd(60),amount:38000000,
+firstReplyAt:t(16,-3),lastTouchAt:t(5),touches:[T(t(16,-3),'Email','Replied','Meera'),T(t(9),'Meeting','Discovery (with interpreter)','Meera'),T(t(5),'Email','Workshop agenda shared','Vivek')],notes:'Quoted in JPY. Proposal to be translated into Japanese.'},
+
+{id:'s19',code:'ETH-0117',company:'Harborline 3PL',domain:'harborline3pl.example',industry:'Logistics · Warehousing and 3PL',hq:'Chicago, USA',market:'US',employees:3600,channel:'Email',
+receivedAt:t(6),subject:'14 warehouses running on spreadsheets: can Ether help?',
+from:P('Dana Whitfield','VP Operations','dana.whitfield@harborline3pl.example','Champion',0),
+stakeholders:[P('Dana Whitfield','VP Operations','dana.whitfield@harborline3pl.example','Champion',0),P('Luis Ortega','Director of IT','luis.ortega@harborline3pl.example','IT / security',0)],
+body:'Hi, we run 14 distribution centres for retail brands. Labour planning, damage claims and client chargebacks are all spreadsheets and email approvals, and our site managers spend hours a day on copy-paste between our WMS and Excel. We would like to start with damage claims and chargeback disputes. We know you are mostly in Asia today; we are fine starting a pilot when you are set up in the US.',
+useCases:['Damage claims','Chargeback disputes','Labour planning'],cases:['oncall','close'],deployment:'Not stated',systems:['Manhattan WMS','Excel','Outlook'],
+signals:{timeline:false,replacing:false,security:false},seniority:'vp',engagement:{replied:true,meeting:false,more:false},
+stage:'Qualified',ae:'Riya',fde:'',nextStep:'Intro call; agree a pilot for the 2027 US launch',nextDate:ymd(6),cadenceDays:7,closeDate:ymd(150),amount:180000,
+firstReplyAt:t(6,3),lastTouchAt:t(5),touches:[T(t(6,3),'Email','Replied; US launch planned for 2027','Riya')],notes:'Quoted in USD. US launch planned for 2027: pilot once the US setup is ready.'}
 ];
 return D;}

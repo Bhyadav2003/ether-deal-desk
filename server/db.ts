@@ -85,7 +85,7 @@ export const settings = {
 };
 export const assumptions = (): Settings => ({ ...DEF, ...(settings.get<Partial<Settings>>('assumptions') || {}) });
 
-/** Wipe and re-seed: 15 sample deals with dates relative to today, the default team and settings. */
+/** Wipe and re-seed: 19 sample deals (15 in India, 4 abroad) with dates relative to today, the default team and settings. */
 export function seed() {
   db.transaction(() => {
     db.exec('DELETE FROM deals; DELETE FROM tasks; DELETE FROM team_members; DELETE FROM conversations;');
@@ -94,6 +94,7 @@ export function seed() {
     DEF_TEAM.forEach(m => team.put({ ...m }));
     settings.set('assumptions', DEF);
     settings.set('seeded_at', stamp());
+    settings.set('intl_seeded_at', stamp());
     seedConversations();
   })();
 }
@@ -109,5 +110,11 @@ export function ensureSeeded() {
   if (!settings.get('seeded_at')) { seed(); return true; }
   // Databases created before conversations existed get the sample conversations once.
   if (!settings.get('conv_seeded_at')) seedConversations();
+  // Databases created before markets existed get the four international sample deals once.
+  if (!settings.get('intl_seeded_at')) {
+    const have = new Set(deals.all().map(d => d.id));
+    for (const d of buildSample(new Date()).filter(x => x.market && x.market !== 'IN' && !have.has(x.id))) deals.put({ ...d, updatedAt: stamp() });
+    settings.set('intl_seeded_at', stamp());
+  }
   return false;
 }
